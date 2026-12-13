@@ -151,9 +151,9 @@ INSERT INTO subscriptions (client_id, type_id, start_date, end_date, price)
 SELECT c.id, 1, CURRENT_DATE - 30, CURRENT_DATE - 30, 500.00 FROM clients c WHERE c.phone = '+79001234510';
 
 -- ------------------------------------------------------------
--- 5. SCHEDULE — расписание тренировок (8)
+-- 5. SCHEDULE — расписание тренировок (20)
 --    направления: 1 = Индивидуальные, 2 = Групповые
---    3 прошедшие тренировки, 1 на сегодня, 4 будущие
+--    6 прошедших, 2 сегодняшних, 12 будущих
 -- ------------------------------------------------------------
 INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
 SELECT d.id, t.id, CURRENT_DATE + 1, TIME '08:00', 'Большой зал'
@@ -186,6 +186,55 @@ SELECT d.id, t.id, CURRENT_DATE + 5, TIME '10:00', 'Кардиозал'
 INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
 SELECT d.id, t.id, CURRENT_DATE + 7, TIME '16:00', 'Большой зал'
   FROM trainers t, directions d WHERE t.login='smirnova' AND d.name='Групповые занятия';
+
+-- --- дополнительные тренировки (в т.ч. на сегодня) ---
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE, TIME '12:00', 'Кардиозал'
+  FROM trainers t, directions d WHERE t.login='ivanov'   AND d.name='Индивидуальные тренировки';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE, TIME '19:00', 'Аэробный зал'
+  FROM trainers t, directions d WHERE t.login='smirnova' AND d.name='Групповые занятия';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE - 3, TIME '18:00', 'Зал единоборств'
+  FROM trainers t, directions d WHERE t.login='petrov'   AND d.name='Индивидуальные тренировки';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE - 4, TIME '17:30', 'Большой зал'
+  FROM trainers t, directions d WHERE t.login='ivanov'   AND d.name='Групповые занятия';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE - 3, TIME '16:00', 'Большой зал'
+  FROM trainers t, directions d WHERE t.login='smirnova' AND d.name='Групповые занятия';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE - 6, TIME '18:00', 'Аэробный зал'
+  FROM trainers t, directions d WHERE t.login='smirnova' AND d.name='Групповые занятия';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE + 4, TIME '08:00', 'Кардиозал'
+  FROM trainers t, directions d WHERE t.login='ivanov'   AND d.name='Индивидуальные тренировки';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE + 4, TIME '19:30', 'Зал единоборств'
+  FROM trainers t, directions d WHERE t.login='petrov'   AND d.name='Индивидуальные тренировки';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE + 6, TIME '18:00', 'Аэробный зал'
+  FROM trainers t, directions d WHERE t.login='smirnova' AND d.name='Групповые занятия';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE + 8, TIME '17:00', 'Большой зал'
+  FROM trainers t, directions d WHERE t.login='ivanov'   AND d.name='Групповые занятия';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE + 10, TIME '10:00', 'Зал единоборств'
+  FROM trainers t, directions d WHERE t.login='petrov'   AND d.name='Индивидуальные тренировки';
+
+INSERT INTO schedule (direction_id, trainer_id, training_date, training_time, place)
+SELECT d.id, t.id, CURRENT_DATE + 12, TIME '07:30', 'Кардиозал'
+  FROM trainers t, directions d WHERE t.login='ivanov'   AND d.name='Индивидуальные тренировки';
 
 -- ------------------------------------------------------------
 -- 6. SCHEDULE_CLIENTS — запись клиентов на тренировки
@@ -238,6 +287,79 @@ SELECT s.id, c.id FROM schedule s
  WHERE s.training_date = CURRENT_DATE + 7 AND s.training_time = TIME '16:00'
    AND s.place = 'Большой зал';
 
+-- --- записи на дополнительные тренировки ---
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234501','+79001234505')
+ WHERE s.training_date = CURRENT_DATE AND s.training_time = TIME '12:00'
+   AND s.place = 'Кардиозал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234502','+79001234504','+79001234508')
+ WHERE s.training_date = CURRENT_DATE AND s.training_time = TIME '19:00'
+   AND s.place = 'Аэробный зал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234503','+79001234506')
+ WHERE s.training_date = CURRENT_DATE - 3 AND s.training_time = TIME '18:00'
+   AND s.place = 'Зал единоборств';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234501','+79001234502')
+ WHERE s.training_date = CURRENT_DATE - 4 AND s.training_time = TIME '17:30'
+   AND s.place = 'Большой зал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234505','+79001234507','+79001234508')
+ WHERE s.training_date = CURRENT_DATE - 3 AND s.training_time = TIME '16:00'
+   AND s.place = 'Большой зал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234502','+79001234504')
+ WHERE s.training_date = CURRENT_DATE - 6 AND s.training_time = TIME '18:00'
+   AND s.place = 'Аэробный зал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234503','+79001234507')
+ WHERE s.training_date = CURRENT_DATE + 4 AND s.training_time = TIME '08:00'
+   AND s.place = 'Кардиозал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234501','+79001234506','+79001234508')
+ WHERE s.training_date = CURRENT_DATE + 4 AND s.training_time = TIME '19:30'
+   AND s.place = 'Зал единоборств';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234502','+79001234505')
+ WHERE s.training_date = CURRENT_DATE + 6 AND s.training_time = TIME '18:00'
+   AND s.place = 'Аэробный зал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234504','+79001234507','+79001234508')
+ WHERE s.training_date = CURRENT_DATE + 8 AND s.training_time = TIME '17:00'
+   AND s.place = 'Большой зал';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234501','+79001234503')
+ WHERE s.training_date = CURRENT_DATE + 10 AND s.training_time = TIME '10:00'
+   AND s.place = 'Зал единоборств';
+
+INSERT INTO schedule_clients (schedule_id, client_id)
+SELECT s.id, c.id FROM schedule s
+  JOIN clients c ON c.phone IN ('+79001234505','+79001234507')
+ WHERE s.training_date = CURRENT_DATE + 12 AND s.training_time = TIME '07:30'
+   AND s.place = 'Кардиозал';
+
 -- ------------------------------------------------------------
 -- 7. AUDIT_LOG — примеры записей журнала входов
 --    (записи об изменении данных триггеры добавят сами)
@@ -268,7 +390,7 @@ COMMIT;
 --   trainer_directions  — 6 связей
 --   clients             — 10 (8 активных, 2 неактивных)
 --   subscriptions       — 10 (5 действующих, 5 истёкших)
---   schedule            — 8 тренировок (3 прошедшие, 1 сегодняшняя, 4 будущие)
---   schedule_clients    — 23 записи о посещаемости
+--   schedule            — 20 тренировок (6 прошедших, 2 сегодняшних, 12 будущих)
+--   schedule_clients    — 51 запись о посещаемости
 --   audit_log           — записи входов + записи триггеров об изменении данных
 -- ------------------------------------------------------------
