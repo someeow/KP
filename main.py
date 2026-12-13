@@ -2,7 +2,10 @@ import sys
 from datetime import date, timedelta
 
 import psycopg2
-from PyQt6.QtCore import QDate, QTime, Qt
+from PyQt6.QtCore import (
+    QDate, QLibraryInfo, QLocale, QRegularExpression, QTime, Qt, QTranslator,
+)
+from PyQt6.QtGui import QRegularExpressionValidator
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QDateEdit, QDialog,
     QDoubleSpinBox, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
@@ -63,6 +66,19 @@ def center_window(window):
     """Размещает окно по центру экрана."""
     screen = QApplication.primaryScreen().availableGeometry()
     window.move(screen.center() - window.rect().center())
+
+
+def set_name_validator(edit):
+    """В поле ФИО можно вводить только буквы (латиница и кириллица),
+    пробелы и дефисы — цифры и прочие символы не принимаются."""
+    pattern = QRegularExpression(r"^[A-Za-zА-Яа-яЁё\-\s]*$")
+    edit.setValidator(QRegularExpressionValidator(pattern, edit))
+
+
+def set_phone_validator(edit):
+    """В поле телефона можно вводить только цифры и знак «+»."""
+    pattern = QRegularExpression(r"^[+\d]*$")
+    edit.setValidator(QRegularExpressionValidator(pattern, edit))
 
 
 def make_button(text, secondary=False, width=None):
@@ -520,7 +536,9 @@ class ClientDialog(QDialog):
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.full_name = QLineEdit()
+        set_name_validator(self.full_name)
         self.phone = QLineEdit()
+        set_phone_validator(self.phone)
         self.email = QLineEdit()
         self.birth_date = QDateEdit(QDate(2000, 1, 1))
         self.birth_date.setCalendarPopup(True)
@@ -732,7 +750,9 @@ class TrainerDialog(QDialog):
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.full_name = QLineEdit()
+        set_name_validator(self.full_name)
         self.phone = QLineEdit()
+        set_phone_validator(self.phone)
         self.email = QLineEdit()
         self.specialization = QComboBox()
         self.specialization.addItems(["Индивидуальные", "Групповые", "Оба направления"])
@@ -1649,6 +1669,15 @@ def main():
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     sys.excepthook = handle_exception
+
+    # Русские подписи у стандартных кнопок диалогов Qt
+    # («Да»/«Нет», «ОК», «Отмена», «Повторить» вместо английских).
+    translator = QTranslator()
+    if translator.load(
+        QLocale("ru_RU"), "qtbase", "_",
+        QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath),
+    ):
+        app.installTranslator(translator)
 
     db = None
     while db is None:
