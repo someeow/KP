@@ -36,22 +36,13 @@ GRANT SELECT ON directions TO sportclub_admin;
 -- Справочники статусов и типов абонементов: администратор только читает
 GRANT SELECT ON statuses, subscription_types TO sportclub_admin;
 
--- Тренер: только чтение необходимых данных и запись событий входа
+-- Тренер: только чтение необходимых данных
 GRANT SELECT ON
     trainers, clients, schedule, schedule_clients,
     directions, trainer_directions,
     statuses, subscription_types
     TO sportclub_trainer;
 
--- Журнал: администратор читает и добавляет, тренер только читает и добавляет
--- события входа. Изменять и удалять журнал не может никто из прикладных ролей.
-GRANT SELECT, INSERT ON audit_log
-    TO sportclub_admin, sportclub_trainer;
-REVOKE UPDATE, DELETE, TRUNCATE ON audit_log
-    FROM sportclub_admin, sportclub_trainer;
-
 -- Последовательности для вставки новых записей
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public
     TO sportclub_admin;
-GRANT USAGE, SELECT ON SEQUENCE audit_log_id_seq
-    TO sportclub_trainer;

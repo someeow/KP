@@ -4,10 +4,9 @@
 
 BEGIN;
 
-DROP TABLE IF EXISTS audit_log, schedule_clients, schedule, subscriptions,
+DROP TABLE IF EXISTS schedule_clients, schedule, subscriptions,
     subscription_types, trainer_directions, clients, trainers, statuses,
     directions, admins CASCADE;
-DROP FUNCTION IF EXISTS fn_audit() CASCADE;
 
 CREATE TABLE directions (
     id   SERIAL PRIMARY KEY,
@@ -92,94 +91,10 @@ CREATE TABLE schedule_clients (
     PRIMARY KEY (schedule_id, client_id)
 );
 
--- Журнал действий пользователей (аудит)
-CREATE TABLE audit_log (
-    id          BIGSERIAL PRIMARY KEY,
-    user_login  VARCHAR(50) NOT NULL,
-    action      VARCHAR(30) NOT NULL,
-    table_name  VARCHAR(50) NOT NULL,
-    record_id   VARCHAR(50),
-    details     TEXT,
-    event_time  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 CREATE INDEX idx_clients_admin_id ON clients(admin_id);
 CREATE INDEX idx_subscriptions_client_id ON subscriptions(client_id);
 CREATE INDEX idx_schedule_trainer_id ON schedule(trainer_id);
 CREATE INDEX idx_schedule_date ON schedule(training_date);
-CREATE INDEX idx_audit_log_time ON audit_log(event_time DESC);
-CREATE INDEX idx_audit_log_user ON audit_log(user_login);
-
--- Функция аудита: записывает изменение данных в журнал.
-CREATE OR REPLACE FUNCTION fn_audit() RETURNS trigger AS $$
-DECLARE
-    v_record_id TEXT;
-BEGIN
-    IF TG_OP = 'DELETE' THEN
-        v_record_id := concat_ws(':',
-            to_jsonb(OLD)->>'id',
-            to_jsonb(OLD)->>'schedule_id',
-            to_jsonb(OLD)->>'client_id',
-            to_jsonb(OLD)->>'trainer_id',
-            to_jsonb(OLD)->>'direction_id');
-    ELSE
-        v_record_id := concat_ws(':',
-            to_jsonb(NEW)->>'id',
-            to_jsonb(NEW)->>'schedule_id',
-            to_jsonb(NEW)->>'client_id',
-            to_jsonb(NEW)->>'trainer_id',
-            to_jsonb(NEW)->>'direction_id');
-    END IF;
-
-    INSERT INTO audit_log
-        (user_login, action, table_name, record_id, details)
-    VALUES (
-        COALESCE(NULLIF(current_setting('app.user_login', true), ''), current_user),
-        TG_OP,
-        TG_TABLE_NAME,
-        v_record_id,
-        CASE TG_OP
-            WHEN 'INSERT' THEN 'Добавлена запись'
-            WHEN 'UPDATE' THEN 'Изменена запись'
-            WHEN 'DELETE' THEN 'Удалена запись'
-        END
-    );
-
-    RETURN COALESCE(NEW, OLD);
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_clients_audit
-    AFTER INSERT OR UPDATE OR DELETE ON clients
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_trainers_audit
-    AFTER INSERT OR UPDATE OR DELETE ON trainers
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_subscriptions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON subscriptions
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_schedule_audit
-    AFTER INSERT OR UPDATE OR DELETE ON schedule
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_schedule_clients_audit
-    AFTER INSERT OR UPDATE OR DELETE ON schedule_clients
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_trainer_directions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON trainer_directions
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_directions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON directions
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-CREATE TRIGGER trg_admins_audit
-    AFTER INSERT OR UPDATE OR DELETE ON admins
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
 
 INSERT INTO directions (name) VALUES
     ('Индивидуальные тренировки'),

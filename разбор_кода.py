@@ -10,7 +10,7 @@
   main.py            — этот же код без комментариев (рабочая версия)
   database.py        — подключение к PostgreSQL и работа с паролями
   schema.sql         — схема базы данных (11 таблиц, триггеры, индексы)
-  migrate_security.sql — миграция: справочники, ограничения, журнал аудита
+  migrate_security.sql — миграция: справочники, ограничения, bcrypt
   security_roles.sql — роли PostgreSQL (sportclub_admin / sportclub_trainer)
   config.ini         — параметры подключения к базе данных
   requirements.txt   — список зависимостей (PyQt6, psycopg2, bcrypt)
@@ -256,7 +256,7 @@ class Application:
         self.window = None                      # текущее открытое окно
         self.role = None                        # роль вошедшего: "admin" или "trainer"
         self.user_id = None                     # id вошедшего пользователя
-        self.user_login = None                  # логин — уходит в сессию PostgreSQL для аудита
+        self.user_login = None                  # логин текущего пользователя
         self.admin_id = None                    # id администратора (для clients.admin_id)
         self.trainer_id = None                  # id тренера (для фильтрации «своих» данных)
         self.directions = db.fetchall("SELECT id, name FROM directions ORDER BY id")  # кэш справочника направлений
@@ -276,7 +276,6 @@ class Application:
         self.user_id = user_id                  # и id пользователя
         self.admin_id = user_id if role == "admin" else None    # id администратора — только для admin
         self.trainer_id = user_id if role == "trainer" else None  # id тренера — только для trainer
-        self.db.set_user(login)                 # передаём логин в сессию PostgreSQL (его видят триггеры аудита)
 
     def reset_session(self):
         """Закрывает текущую сессию (выход из системы)."""
@@ -285,7 +284,6 @@ class Application:
         self.user_login = None                  # и логин
         self.admin_id = None                    # и id администратора
         self.trainer_id = None                  # и id тренера
-        self.db.clear_user()                    # очищаем пользователя в сессии БД
 
 
 # ==========================================================================
@@ -400,37 +398,25 @@ class LoginWindow(BaseWindow):
 
         user = self.app.db.find_user(self.role, login)  # ищем учётную запись в БД по роли и логину
         if user is None or not verify_password(password, user["password_hash"]):  # нет юзера или пароль не сошёлся
-            self.app.db.log_event(              # фиксируем неудачную попытку в журнале аудита
-                "LOGIN_FAILED",
-                details="Неверный логин или пароль",
-                user_login=login,
-            )
             QMessageBox.warning(self, "Ошибка", "Неверный логин или пароль.")
             self.password.clear()               # очищаем поле пароля
             self.password.setFocus()            # ставим курсор обратно в пароль
             return                              # выход — вход запрещён
 
         if self.role == "trainer" and user["status"] != "Активен":  # тренер со статусом «Неактивен»
-            self.app.db.log_event(              # тоже пишем в аудит
-                "LOGIN_FAILED",
-                details="Учётная запись тренера неактивна",
-                user_login=login,
-            )
             QMessageBox.warning(self, "Ошибка", "Учётная запись тренера неактивна.")
             self.password.clear()
             self.password.setFocus()
             return
 
-        # Открываем сессию: логин передаётся в сессию PostgreSQL для аудита.
-        self.app.start_session(self.role, login, user["id"])  # запоминаем сессию в контроллере и в БД
+        # Открываем сессию пользователя.
+        self.app.start_session(self.role, login, user["id"])  # запоминаем сессию в контроллере
 
         # Заменяем устаревший SHA-256 хеш пароля на bcrypt.
         if is_legacy_hash(user["password_hash"]):  # если хеш старого формата
             self.app.db.update_password_hash(      # — мигрируем его на bcrypt
                 self.role, user["id"], hash_password(password)
             )
-
-        self.app.db.log_event("LOGIN", details="Успешный вход в систему")  # запись успешного входа
 
         if self.role == "admin":                # по роли решаем, какое меню открыть
             self.app.open(AdminMenu(self.app))

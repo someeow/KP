@@ -1,7 +1,6 @@
 -- Безопасная миграция действующей базы sportclub.
 -- Не удаляет данные: добавляет связь администратора, CHECK-ограничения,
--- журнал audit_log, триггеры аудита, справочники subscription_types и
--- statuses (третья нормальная форма).
+-- справочники subscription_types и statuses (третья нормальная форма).
 -- Запуск: psql -U postgres -d sportclub -f migrate_security.sql
 
 BEGIN;
@@ -51,106 +50,7 @@ BEGIN
 END
 $$;
 
--- 3. Журнал действий -------------------------------------------------------
-CREATE TABLE IF NOT EXISTS audit_log (
-    id          BIGSERIAL PRIMARY KEY,
-    user_login  VARCHAR(50) NOT NULL,
-    action      VARCHAR(30) NOT NULL,
-    table_name  VARCHAR(50) NOT NULL,
-    record_id   VARCHAR(50),
-    details     TEXT,
-    event_time  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS user_login VARCHAR(50);
-ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS action VARCHAR(30);
-ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS table_name VARCHAR(50);
-ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS record_id VARCHAR(50);
-ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS details TEXT;
-ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS event_time TIMESTAMPTZ DEFAULT now();
-
-CREATE INDEX IF NOT EXISTS idx_audit_log_time ON audit_log(event_time DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_login);
-
-CREATE OR REPLACE FUNCTION fn_audit() RETURNS trigger AS $$
-DECLARE
-    v_record_id TEXT;
-BEGIN
-    IF TG_OP = 'DELETE' THEN
-        v_record_id := concat_ws(':',
-            to_jsonb(OLD)->>'id',
-            to_jsonb(OLD)->>'schedule_id',
-            to_jsonb(OLD)->>'client_id',
-            to_jsonb(OLD)->>'trainer_id',
-            to_jsonb(OLD)->>'direction_id');
-    ELSE
-        v_record_id := concat_ws(':',
-            to_jsonb(NEW)->>'id',
-            to_jsonb(NEW)->>'schedule_id',
-            to_jsonb(NEW)->>'client_id',
-            to_jsonb(NEW)->>'trainer_id',
-            to_jsonb(NEW)->>'direction_id');
-    END IF;
-
-    INSERT INTO audit_log
-        (user_login, action, table_name, record_id, details)
-    VALUES (
-        COALESCE(NULLIF(current_setting('app.user_login', true), ''), current_user),
-        TG_OP,
-        TG_TABLE_NAME,
-        v_record_id,
-        CASE TG_OP
-            WHEN 'INSERT' THEN 'Добавлена запись'
-            WHEN 'UPDATE' THEN 'Изменена запись'
-            WHEN 'DELETE' THEN 'Удалена запись'
-        END
-    );
-
-    RETURN COALESCE(NEW, OLD);
-END;
-$$ LANGUAGE plpgsql;
-
-DROP TRIGGER IF EXISTS trg_clients_audit ON clients;
-CREATE TRIGGER trg_clients_audit
-    AFTER INSERT OR UPDATE OR DELETE ON clients
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_trainers_audit ON trainers;
-CREATE TRIGGER trg_trainers_audit
-    AFTER INSERT OR UPDATE OR DELETE ON trainers
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_subscriptions_audit ON subscriptions;
-CREATE TRIGGER trg_subscriptions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON subscriptions
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_schedule_audit ON schedule;
-CREATE TRIGGER trg_schedule_audit
-    AFTER INSERT OR UPDATE OR DELETE ON schedule
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_schedule_clients_audit ON schedule_clients;
-CREATE TRIGGER trg_schedule_clients_audit
-    AFTER INSERT OR UPDATE OR DELETE ON schedule_clients
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_trainer_directions_audit ON trainer_directions;
-CREATE TRIGGER trg_trainer_directions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON trainer_directions
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_directions_audit ON directions;
-CREATE TRIGGER trg_directions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON directions
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
-DROP TRIGGER IF EXISTS trg_admins_audit ON admins;
-CREATE TRIGGER trg_admins_audit
-    AFTER INSERT OR UPDATE OR DELETE ON admins
-    FOR EACH ROW EXECUTE FUNCTION fn_audit();
-
--- 4. Справочники для третьей нормальной формы --------------------------------
+-- 3. Справочники для третьей нормальной формы --------------------------------
 -- Типы абонементов: вместо текстового поля subscriptions.type используется
 -- внешний ключ type_id.
 CREATE TABLE IF NOT EXISTS subscription_types (
@@ -257,7 +157,7 @@ COMMENT ON COLUMN trainers.status_id IS
 COMMENT ON COLUMN subscriptions.type_id IS
     'Тип абонемента (справочник subscription_types)';
 
--- 5. Перевод учётной записи администратора на bcrypt ----------------------
+-- 4. Перевод учётной записи администратора на bcrypt ----------------------
 -- Пароль остаётся прежним (admin), меняется только способ хранения.
 UPDATE admins
 SET password_hash = '$2b$12$5hsT/Pn/1jfwOcDu.S50NuhGEzOk.1PuCHtjatEcC6ECL0PURfnxm'

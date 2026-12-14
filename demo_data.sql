@@ -21,10 +21,6 @@
 
 BEGIN;
 
--- Все действия в этом скрипте будут записаны в журнал аудита
--- под именем пользователя admin.
-SELECT set_config('app.user_login', 'admin', false);
-
 -- ------------------------------------------------------------
 -- 0. Очистка прежних демо-данных (повторный запуск безопасен)
 -- ------------------------------------------------------------
@@ -360,28 +356,6 @@ SELECT s.id, c.id FROM schedule s
  WHERE s.training_date = CURRENT_DATE + 12 AND s.training_time = TIME '07:30'
    AND s.place = 'Кардиозал';
 
--- ------------------------------------------------------------
--- 7. AUDIT_LOG — примеры записей журнала входов
---    (записи об изменении данных триггеры добавят сами)
--- ------------------------------------------------------------
-INSERT INTO audit_log (user_login, action, table_name, record_id, details, event_time)
-SELECT 'admin', 'LOGIN', 'admins',
-       (SELECT id::text FROM admins WHERE login = 'admin'),
-       'Успешный вход', now() - interval '3 hours'
- WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE user_login = 'admin' AND action = 'LOGIN');
-
-INSERT INTO audit_log (user_login, action, table_name, record_id, details, event_time)
-SELECT 'ivanov', 'LOGIN', 'trainers',
-       (SELECT id::text FROM trainers WHERE login = 'ivanov'),
-       'Успешный вход', now() - interval '1 hour'
- WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE user_login = 'ivanov' AND action = 'LOGIN');
-
-INSERT INTO audit_log (user_login, action, table_name, record_id, details, event_time)
-SELECT 'kozlov', 'LOGIN_FAILED', 'trainers',
-       (SELECT id::text FROM trainers WHERE login = 'kozlov'),
-       'Неудачная попытка входа: тренер неактивен', now() - interval '40 minutes'
- WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE user_login = 'kozlov' AND action = 'LOGIN_FAILED');
-
 COMMIT;
 
 -- ------------------------------------------------------------
@@ -392,5 +366,4 @@ COMMIT;
 --   subscriptions       — 10 (5 действующих, 5 истёкших)
 --   schedule            — 20 тренировок (6 прошедших, 2 сегодняшних, 12 будущих)
 --   schedule_clients    — 51 запись о посещаемости
---   audit_log           — записи входов + записи триггеров об изменении данных
 -- ------------------------------------------------------------

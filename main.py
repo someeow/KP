@@ -182,7 +182,6 @@ class Application:
         self.user_id = user_id
         self.admin_id = user_id if role == "admin" else None
         self.trainer_id = user_id if role == "trainer" else None
-        self.db.set_user(login)
 
     def reset_session(self):
         """Закрывает текущую сессию."""
@@ -191,7 +190,6 @@ class Application:
         self.user_login = None
         self.admin_id = None
         self.trainer_id = None
-        self.db.clear_user()
 
 
 class RoleWindow(BaseWindow):
@@ -298,28 +296,18 @@ class LoginWindow(BaseWindow):
 
         user = self.app.db.find_user(self.role, login)
         if user is None or not verify_password(password, user["password_hash"]):
-            self.app.db.log_event(
-                "LOGIN_FAILED",
-                details="Неверный логин или пароль",
-                user_login=login,
-            )
             QMessageBox.warning(self, "Ошибка", "Неверный логин или пароль.")
             self.password.clear()
             self.password.setFocus()
             return
 
         if self.role == "trainer" and user["status"] != "Активен":
-            self.app.db.log_event(
-                "LOGIN_FAILED",
-                details="Учётная запись тренера неактивна",
-                user_login=login,
-            )
             QMessageBox.warning(self, "Ошибка", "Учётная запись тренера неактивна.")
             self.password.clear()
             self.password.setFocus()
             return
 
-        # Открываем сессию: логин передаётся в сессию PostgreSQL для аудита.
+        # Открываем сессию пользователя.
         self.app.start_session(self.role, login, user["id"])
 
         # Заменяем устаревший SHA-256 хеш пароля на bcrypt.
@@ -327,8 +315,6 @@ class LoginWindow(BaseWindow):
             self.app.db.update_password_hash(
                 self.role, user["id"], hash_password(password)
             )
-
-        self.app.db.log_event("LOGIN", details="Успешный вход в систему")
 
         if self.role == "admin":
             self.app.open(AdminMenu(self.app))

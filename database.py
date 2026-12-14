@@ -62,7 +62,6 @@ class Database:
             user=db["user"],
             password=db["password"],
         )
-        self.user_login = None
 
     def fetchall(self, sql, params=()):
         """Возвращает все строки запроса."""
@@ -85,29 +84,6 @@ class Database:
                 cursor.execute(sql, params)
                 if cursor.description:
                     return cursor.fetchone()[0]
-
-    def set_user(self, login):
-        """Передаёт логин пользователя в сессию PostgreSQL для аудита."""
-        self.user_login = login or None
-        self.execute(
-            "SELECT set_config('app.user_login', %s, false)",
-            (login or "",),
-        )
-
-    def clear_user(self):
-        """Сбрасывает пользователя сессии при выходе из системы."""
-        self.set_user("")
-
-    def log_event(self, action, details=None, table_name="-",
-                  record_id=None, user_login=None):
-        """Записывает событие приложения в журнал audit_log."""
-        login = user_login or self.user_login or "system"
-        self.execute(
-            """INSERT INTO audit_log
-               (user_login, action, table_name, record_id, details)
-               VALUES (%s, %s, %s, %s, %s)""",
-            (login, action, table_name, record_id, details),
-        )
 
     def find_user(self, role, login):
         """Возвращает учётную запись по логину для выбранной роли."""
